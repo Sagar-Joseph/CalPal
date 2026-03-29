@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+
+# Angular
+.angular/
+node_modules/
+dist/
+
+# Angular build output
+dist/
+tmp/
+out-tsc/
+bazel-out/
+
+# IDEs and Editors
+.vscode/*
+!.vscode/extensions.json
+!.vscode/launch.json
+!.vscode/tasks.json
+.idea/
+*.swp
+*.swo
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+pubsub-debug.log
+ui-debug.log
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Sensitive files (API Keys/Secrets)
+.env
+src/environments/environment.prod.ts

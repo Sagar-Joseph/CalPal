@@ -1,0 +1,92 @@
+<div class="app-container">
+  <!-- Header -->
+  <header class="header">
+    <h1>Calories Tracker</h1>
+    <button class="settings-btn" (click)="showSettings = !showSettings">⚙️</button>
+  </header>
+
+  <!-- Settings Modal -->
+  <div *ngIf="showSettings" class="modal-overlay" (click)="showSettings = false">
+    <div class="modal" (click)="$event.stopPropagation()">
+      <h2>Configure Goal</h2>
+      <form [formGroup]="settingsForm" (ngSubmit)="saveGoal()">
+        <div class="form-group">
+          <label>Daily TDEE (Calories)</label>
+          <input type="number" formControlName="tdee" min="1000">
+        </div>
+        <div class="form-group">
+          <label>Bulking Surplus</label>
+          <input type="number" formControlName="surplus" min="0">
+        </div>
+        <p class="goal-preview">Goal: {{ settingsForm.get('tdee')?.value || 0 }} + {{ settingsForm.get('surplus')?.value || 0 }} = {{ (settingsForm.get('tdee')?.value || 0) + (settingsForm.get('surplus')?.value || 0) }} cal</p>
+        <div class="modal-actions">
+          <button type="button" class="btn-cancel" (click)="showSettings = false">Cancel</button>
+          <button type="submit" class="btn-save" [disabled]="!settingsForm.valid">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Summary Card -->
+  <div class="summary-card">
+    <div class="progress-section">
+      <h2>Today's Intake</h2>
+      <div class="calorie-display">
+        <span class="current">{{ totalCalories }}</span>
+        <span class="separator">/</span>
+        <span class="goal">{{ calorieGoal }}</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" [style.width.%]="getProgressPercentage()"></div>
+      </div>
+      <p class="remaining-text" [ngClass]="getRemainingCalories() > 0 ? 'surplus' : 'deficit'">
+        {{ getRemainingCalories() > 0 ? 'Remaining: ' : 'Over by: ' }}{{ Math.abs(getRemainingCalories()) }} cal
+      </p>
+    </div>
+  </div>
+
+  <!-- Add Meal Form -->
+  <div class="form-section">
+    <form [formGroup]="mealForm" (ngSubmit)="addMeal()">
+      <div class="form-group">
+        <input 
+          type="text" 
+          formControlName="mealName" 
+          placeholder="What did you eat?"
+          class="input-field"
+        >
+      </div>
+      <div class="form-group">
+        <input 
+          type="number" 
+          formControlName="calories" 
+          placeholder="Calories" 
+          min="1"
+          class="input-field"
+        >
+      </div>
+      <button type="submit" class="btn-add" [disabled]="!mealForm.valid || loading">
+        {{ loading ? 'Adding...' : 'Quick Add' }}
+      </button>
+    </form>
+  </div>
+
+  <!-- Meals List -->
+  <div class="meals-list" *ngIf="meals.length > 0">
+    <h3>Today's Meals</h3>
+    <div class="meal-item" *ngFor="let meal of meals; let i = index">
+      <div class="meal-info">
+        <span class="meal-name">{{ meal.mealName }}</span>
+        <span class="meal-time">{{ meal.timestamp | date:'short' }}</span>
+      </div>
+      <div class="meal-right">
+        <span class="meal-calories">{{ meal.calories }} cal</span>
+        <button class="btn-delete" (click)="deleteMeal(meal.id)">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="meals.length === 0" class="empty-state">
+    <p>No meals tracked yet. Add your first meal! 🍽️</p>
+  </div>
+</div>
