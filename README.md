@@ -36,11 +36,32 @@ python -m http.server 8767 --bind 127.0.0.1 --directory dist/calories-tracker
 
 Open http://127.0.0.1:8767/. The history belongs to this browser's exact origin (including port). Do not expose this development server on a network. Hash routing makes the separate sample demo suitable for static hosting.
 
-## Demo screenshot
+## CalPal v3 screenshots
 
-![CalPal dashboard with sample entries](docs/demo.png)
+Captured from the current v3 build. All names, dates and meal entries shown are fictional sample/test data, not personal nutrition records.
 
-![Personal tracker with fictitious test data and seven-day summary](docs/personal.png)
+**Desktop dashboard**
+
+![CalPal v3 desktop dashboard showing dated meals, calorie progress and protein tracking](docs/v3-dashboard.png)
+
+**Seven-day summary**
+
+![CalPal v3 weekly summary, with logged-day averages and historical intake bars](docs/v3-weekly.png)
+
+**Mobile layout**
+
+<img src="docs/v3-mobile.png" alt="CalPal v3 mobile dashboard" width="390">
+
+**Local personal mode: backup, restore and delete**
+
+![CalPal v3 personal data controls](docs/v3-privacy.png)
+
+<details>
+<summary>Public sample demo welcome screen</summary>
+
+![CalPal v3 public demo welcome screen](docs/v3-welcome.png)
+
+</details>
 
 ## Design and security
 
