@@ -1,45 +1,36 @@
 {
-  "name": "calories-tracker",
-  "version": "1.0.0",
+  "name": "calpal",
+  "version": "3.0.0",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "tsc -p tsconfig.test.json && node --test tests/nutrition.test.cjs tests/personal-store.test.cjs",
+    "test:browser": "node tests/browser-smoke.cjs"
   },
   "private": true,
   "dependencies": {
-    "@angular/animations": "^17.0.0",
-    "@angular/common": "^17.0.0",
-    "@angular/compiler": "^17.0.0",
-    "@angular/core": "^17.0.0",
-    "@angular/forms": "^17.0.0",
-    "@angular/platform-browser": "^17.0.0",
-    "@angular/platform-browser-dynamic": "^17.0.0",
-    "@angular/router": "^17.0.0",
-    "@angular/service-worker": "^17.0.0",
-    "firebase": "^10.7.0",
-    "@angular/fire": "^17.0.0",
-    "@angular/router": "^17.0.0",
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/router": "22.3.4",
+    "@angular/service-worker": "22.3.4",
+    "firebase": "13.5.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0",
-    "zone.js": "~0.14.0"
+    "zone.js": "~0.16.4"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^17.0.0",
-    "@angular/cli": "^17.0.0",
-    "@angular/compiler-cli": "^17.0.0",
-    "@angular/pwa": "^17.0.0",
-    "@types/jasmine": "~5.1.0",
-    "@types/node": "^20.10.0",
-    "jasmine-core": "~5.1.0",
-    "karma": "~6.4.0",
-    "karma-chrome-launcher": "~3.2.0",
-    "karma-coverage": "~2.2.0",
-    "@types/jasmine": "~5.1.0",
-    "karma-jasmine": "~5.1.0",
-    "karma-jasmine-html-reporter": "~2.1.0",
-    "typescript": "~5.2.0"
+    "@angular/build": "22.3.2",
+    "@angular/cli": "22.3.2",
+    "@angular/compiler-cli": "22.3.4",
+    "playwright": "1.62.1",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=24.0.0 <25"
   }
 }

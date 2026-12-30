@@ -1,8 +1,8 @@
 {
-  "name": "Calories Tracker",
-  "short_name": "CalTracker",
+  "name": "CalPal | Nutrition Tracker",
+  "short_name": "CalPal",
   "description": "Daily calorie and protein tracker",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#121212",
   "theme_color": "#000000",
@@ -17,5 +17,6 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "scope": "./"
 }

@@ -1,17 +1,10 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { FirestoreService } from '../../firestore.service';
-
-interface UserProfile {
-  name: string;
-  age: number;
-  height: number; // in cm
-  weight: number; // in kg
-  goal: 'bulk' | 'lose_weight' | 'maintain';
-  activityLevel: 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
-}
+import { AuthService } from '../../services/auth.service';
+import { calculateProfile } from '../../nutrition';
 
 @Component({
   selector: 'app-profile',
@@ -21,18 +14,18 @@ interface UserProfile {
     <div class="profile-container">
       <div class="profile-card">
         <div class="profile-header">
-          <h1>Complete Your Profile</h1>
-          <p>Help us personalize your calorie tracking experience</p>
+          <h1>Your profile</h1>
+          <p>Adult maintenance estimate and optional personal target. Not medical advice.</p>
         </div>
 
         <form [formGroup]="profileForm" (ngSubmit)="onSubmit()" class="profile-form">
           <div class="form-group">
-            <label for="name">Full Name</label>
+            <label for="name">Display name</label>
             <input
               id="name"
               type="text"
               formControlName="name"
-              placeholder="Enter your full name"
+              placeholder="Nickname or sample name" maxlength="60"
               class="input-field">
           </div>
 
@@ -44,7 +37,7 @@ interface UserProfile {
                 type="number"
                 formControlName="age"
                 placeholder="25"
-                min="15"
+                min="18"
                 max="100"
                 class="input-field">
             </div>
@@ -77,7 +70,7 @@ interface UserProfile {
 
             <div class="form-group">
               <label for="activityLevel">Activity Level</label>
-              <select formControlName="activityLevel" class="input-field">
+              <select id="activityLevel" formControlName="activityLevel" class="input-field">
                 <option value="sedentary">Sedentary (little/no exercise)</option>
                 <option value="light">Light (light exercise 1-3 days/week)</option>
                 <option value="moderate">Moderate (moderate exercise 3-5 days/week)</option>
@@ -88,9 +81,23 @@ interface UserProfile {
           </div>
 
           <div class="form-group">
+            <label for="estimateSex">Equation coefficient</label>
+            <select id="estimateSex" formControlName="estimateSex" class="input-field">
+              <option value="">Select the coefficient</option>
+              <option value="male">Male (+5)</option>
+              <option value="female">Female (-161)</option>
+            </select>
+            <small>Used only in the Mifflin–St Jeor maintenance equation.</small>
+          </div>
+          <div class="form-group">
+            <label for="manualTarget">Your own daily calorie target (optional)</label>
+            <input id="manualTarget" type="number" min="1" max="15000" step="1" formControlName="manualTarget" class="input-field" placeholder="Leave blank for estimated maintenance">
+            <small>Goal labels do not automatically prescribe a calorie surplus or deficit.</small>
+          </div>
+          <div class="form-group">
             <label>Goal</label>
             <div class="goal-options">
-              <div
+              <button type="button"
                 class="goal-option"
                 [class.selected]="profileForm.get('goal')?.value === 'bulk'"
                 (click)="selectGoal('bulk')">
@@ -99,9 +106,9 @@ interface UserProfile {
                   <h3>Bulk</h3>
                   <p>Gain muscle mass</p>
                 </div>
-              </div>
+              </button>
 
-              <div
+              <button type="button"
                 class="goal-option"
                 [class.selected]="profileForm.get('goal')?.value === 'lose_weight'"
                 (click)="selectGoal('lose_weight')">
@@ -110,9 +117,9 @@ interface UserProfile {
                   <h3>Lose Weight</h3>
                   <p>Reduce body fat</p>
                 </div>
-              </div>
+              </button>
 
-              <div
+              <button type="button"
                 class="goal-option"
                 [class.selected]="profileForm.get('goal')?.value === 'maintain'"
                 (click)="selectGoal('maintain')">
@@ -121,7 +128,7 @@ interface UserProfile {
                   <h3>Maintain</h3>
                   <p>Keep current weight</p>
                 </div>
-              </div>
+              </button>
             </div>
           </div>
 
@@ -139,17 +146,24 @@ interface UserProfile {
             </div>
           </div>
 
+          <p *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
+          <button *ngIf="profileLoadFailed" type="button" class="btn-secondary" (click)="loadProfile()">Retry profile load</button>
+          <p *ngIf="personalMode" class="demo-note">This profile is stored in this browser only. Use a nickname, and export backups if you wish to keep it.</p>
+          <p *ngIf="demoMode" class="demo-note">Demo mode: use sample values only. No data is stored after this session.</p>
           <button
             type="submit"
             class="btn-primary"
-            [disabled]="!profileForm.valid || loading">
-            {{ loading ? 'Saving...' : 'Complete Profile' }}
+            [disabled]="!profileForm.valid || loading || profileLoadFailed">
+            {{ loading ? 'Saving...' : 'Save profile' }}
           </button>
+          <button type="button" class="btn-secondary" (click)="cancel()" [disabled]="loading">Back / exit</button>
         </form>
       </div>
     </div>
   `,
   styles: [`
+    .goal-option { font: inherit; color: inherit; text-align:left; width:100%; } .demo-note, small { color:#b0bec8; line-height:1.5; } .btn-secondary { background:#2a2a2a;color:#e0e0e0;border:1px solid #555;border-radius:8px;padding:10px;cursor:pointer }
+
     .profile-container {
       min-height: 100vh;
       background: linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 100%);
@@ -369,93 +383,74 @@ export class ProfileComponent implements OnInit {
   loading = false;
   calculatedTDEE = 0;
   calculatedTarget = 0;
+  errorMessage = '';
+  private hasProfile = false;
+  profileLoadFailed = false;
+  get demoMode(): boolean { return this.authService.isDemo(); }
+  get personalMode(): boolean { return this.authService.isPersonal(); }
 
-  constructor(
-    private fb: FormBuilder,
-    private firestore: FirestoreService,
-    private router: Router
-  ) {
+  constructor(private fb: FormBuilder, private firestore: FirestoreService,
+    private authService: AuthService, private router: Router, private cdr: ChangeDetectorRef) {
     this.profileForm = this.fb.group({
-      name: ['', [Validators.required, Validators.minLength(2)]],
-      age: ['', [Validators.required, Validators.min(15), Validators.max(100)]],
-      height: ['', [Validators.required, Validators.min(120), Validators.max(250)]],
-      weight: ['', [Validators.required, Validators.min(30), Validators.max(300)]],
-      goal: ['bulk', Validators.required],
-      activityLevel: ['moderate', Validators.required]
+      name: ['', [Validators.required, Validators.maxLength(60)]],
+      age: [null, [Validators.required, Validators.min(18), Validators.max(100)]],
+      height: [null, [Validators.required, Validators.min(120), Validators.max(250)]],
+      weight: [null, [Validators.required, Validators.min(30), Validators.max(300)]],
+      estimateSex: ['', Validators.required],
+      manualTarget: [null, [Validators.min(1), Validators.max(15000)]],
+      goal: ['maintain', Validators.required], activityLevel: ['moderate', Validators.required]
     });
   }
 
-  ngOnInit() {
-    this.profileForm.valueChanges.subscribe(() => {
-      this.calculateCalories();
-    });
+  async ngOnInit() {
+    this.profileForm.valueChanges.subscribe(() => this.calculateCalories());
+    await this.loadProfile();
+  }
+
+  async loadProfile() {
+    this.profileLoadFailed = false;
+    this.errorMessage = '';
+    this.loading = true;
+    try {
+      const profile = await this.firestore.getUserProfile();
+      if (profile) {
+        this.hasProfile = true;
+        this.profileForm.patchValue(profile);
+      }
+    } catch { this.profileLoadFailed = true; this.errorMessage = 'Unable to load your existing profile. Retry before editing.'; }
+    finally { this.loading = false; this.cdr.markForCheck(); }
   }
 
   selectGoal(goal: 'bulk' | 'lose_weight' | 'maintain') {
-    this.profileForm.patchValue({ goal });
+    this.profileForm.patchValue({goal});
   }
 
   calculateCalories() {
-    const formValue = this.profileForm.value;
-    if (formValue.age && formValue.height && formValue.weight && formValue.activityLevel) {
-      // Mifflin-St Jeor Equation for BMR
-      const bmr = (10 * formValue.weight) + (6.25 * formValue.height) - (5 * formValue.age) + 5;
-
-      // Activity multipliers
-      const activityMultipliers = {
-        sedentary: 1.2,
-        light: 1.375,
-        moderate: 1.55,
-        active: 1.725,
-        very_active: 1.9
-      };
-
-      this.calculatedTDEE = Math.round(bmr * activityMultipliers[formValue.activityLevel as keyof typeof activityMultipliers]);
-
-      // Calculate target based on goal
-      switch (formValue.goal) {
-        case 'bulk':
-          this.calculatedTarget = this.calculatedTDEE + 500;
-          break;
-        case 'lose_weight':
-          this.calculatedTarget = this.calculatedTDEE - 500;
-          break;
-        case 'maintain':
-          this.calculatedTarget = this.calculatedTDEE;
-          break;
-      }
-    }
+    this.calculatedTDEE = 0;
+    this.calculatedTarget = 0;
+    if (this.profileForm.invalid) return;
+    try {
+      const result = calculateProfile(this.profileForm.value);
+      this.calculatedTDEE = result.tdee;
+      this.calculatedTarget = result.targetCalories;
+    } catch { /* An invalid input should not show a stale estimate. */ }
   }
-
-  getGoalText(): string {
-    const goal = this.profileForm.get('goal')?.value;
-    switch (goal) {
-      case 'bulk': return 'Bulking (+500)';
-      case 'lose_weight': return 'Weight Loss (-500)';
-      case 'maintain': return 'Maintenance';
-      default: return '';
-    }
-  }
+  getGoalText(): string { return this.profileForm.get('manualTarget')?.value ? 'personal target' : 'estimated maintenance'; }
 
   async onSubmit() {
-    if (this.profileForm.valid) {
-      this.loading = true;
+    if (this.loading || this.profileForm.invalid || this.profileLoadFailed) return;
+    this.loading = true;
+    this.errorMessage = '';
+    try {
+      await this.firestore.saveUserProfile(this.profileForm.value);
+      await this.router.navigate(['/tracker']);
+    } catch (error) {
+      this.errorMessage = 'Could not save profile. Check the values and connection.';
+    } finally { this.loading = false; this.cdr.markForCheck(); }
+  }
 
-      try {
-        const profileData = {
-          ...this.profileForm.value,
-          tdee: this.calculatedTDEE,
-          targetCalories: this.calculatedTarget,
-          createdAt: new Date()
-        };
-
-        await this.firestore.saveUserProfile(profileData);
-        this.router.navigate(['/tracker']);
-      } catch (error) {
-        console.error('Error saving profile:', error);
-      } finally {
-        this.loading = false;
-      }
-    }
+  async cancel() {
+    if (this.hasProfile) await this.router.navigate(['/tracker']);
+    else { await this.authService.logout(); await this.router.navigate(['/login']); }
   }
 }

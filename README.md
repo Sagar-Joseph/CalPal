@@ -1,250 +1,86 @@
-# Calories Tracker App
+# CalPal — nutrition tracking
 
-A modern, minimalist calorie and protein tracking app built with Angular 17 and Firebase, featuring offline support via localStorage fallback.
+A mobile-friendly calorie and protein tracker built as a BCA portfolio project. CalPal demonstrates a typed Angular application, reactive forms, routing, validation, and an optional Firebase-backed data layer.
 
-## Features
+## Personal tracker and portfolio demo
 
-### 🔐 Authentication
-- User registration and login with Firebase Authentication
-- Automatic fallback to localStorage for offline usage
-- Secure user sessions and data isolation
+[Open the public sample demo](https://sagar-joseph.github.io/CalPal/) (no personal records or cloud account).
 
-### 👤 Personalized Profiles
-- Complete profile setup with personal details
-- Automatic TDEE calculation using Mifflin-St Jeor equation
-- Activity level selection for accurate calorie recommendations
+**Personal mode (localhost):** use a nickname, enter your profile and optional calorie target, add and edit meals for today or past days, view seven-day summaries and history, and export/import JSON backups. Data is stored in browser local storage and stays through reloads and normal browser restarts. You can delete all personal data only after confirming. No password or cloud connection is required.
 
-### 🎯 Goal-Based Tracking
-- **Bulk**: +500 calories above maintenance for muscle gain
-- **Lose Weight**: -500 calories below maintenance for fat loss
-- **Maintain**: Exact maintenance calories
+**Demo mode (including public GitHub Pages):** explore the same tracking interface using sample data and no account. Sample entries reset when the demo exits or reloads. Personal mode is deliberately limited to loopback origins because public project pages may share a browser storage origin with other projects.
 
-### 🥩 Protein Tracking
-- Track protein intake alongside calories
-- Protein display in meal history
-- Support for fitness goals requiring protein monitoring
+Local data is not separately encrypted, does not sync across devices, and can be read by people or apps with access to the same browser profile. Use a trusted personal device and retain backups privately. Clearing browser site data can delete your history.
 
-### 📱 Modern Design
-- Dark theme with glassmorphism effects
-- Animated gradients and progress bars
-- Progressive Web App (PWA) support for home screen installation
-- Responsive design that works on all screen sizes
+## Run locally
 
-### 📊 Real-Time Tracking
-- Quick meal entry (meal name + calories + protein)
-- Daily progress visualization with animated progress bars
-- Meal history with timestamps
-- Delete meals functionality
+Requires Node.js 24 and npm.
 
-### 🔄 Offline Support
-- Works without Firebase configuration using localStorage
-- Seamless data persistence across sessions
-- No setup required for basic functionality
-
-## Tech Stack
-
-- **Frontend**: Angular 17 (Standalone Components)
-- **Backend**: Firebase Firestore + Firebase Auth (optional)
-- **Storage**: localStorage fallback for offline usage
-- **Styling**: Pure CSS with glassmorphism, gradients, and animations
-- **PWA**: Angular Service Worker
-- **Forms**: Reactive Forms with validation
-
-## Setup Instructions
-
-### 1. Firebase Configuration (Optional)
-
-If you want to use Firebase for cloud data persistence:
-
-1. Create a new Firebase project at [https://console.firebase.google.com/](https://console.firebase.google.com/)
-2. Enable Authentication with Email/Password provider
-3. Enable Firestore Database
-4. Get your Firebase config from Project Settings
-
-Update `src/app/app.config.ts` with your Firebase configuration:
-
-```typescript
-const firebaseConfig = {
-  apiKey: "your-actual-api-key",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project-id",
-  storageBucket: "your-project.appspot.com",
-  messagingSenderId: "123456789",
-  appId: "your-app-id"
-};
+```sh
+npm ci
+npm test
+npm start
 ```
 
-**Note**: If you leave the default placeholder config, the app will automatically use localStorage for all data storage, allowing you to use the app immediately without Firebase setup.
+Open the local URL printed by Angular, then choose **Open personal tracker**. Production build:
 
-### 2. Installation & Running
-
-```bash
-# Install dependencies
-npm install
-
-# Start development server
-npm start
-
-# Build for production
+```sh
 npm run build
 ```
 
-### 4. Firebase Deployment
+The production output is in `dist/calories-tracker`. For daily personal use, serve the built files at the same dedicated loopback URL every time:
 
-To deploy to Firebase Hosting:
-
-```bash
-# Install Firebase CLI (if not already installed)
-npm install -g firebase-tools
-
-# Login to Firebase
-firebase login
-
-# Initialize Firebase in your project (select Hosting)
-firebase init hosting
-
-# Deploy to Firebase
-firebase deploy
+```sh
+python -m http.server 8767 --bind 127.0.0.1 --directory dist/calories-tracker
 ```
 
-Or use the provided deployment script:
+Open http://127.0.0.1:8767/. The history belongs to this browser's exact origin (including port). Do not expose this development server on a network. Hash routing makes the separate sample demo suitable for static hosting.
 
-```bash
-# Linux/Mac
-./deploy.sh
+## Demo screenshot
 
-# Windows
-deploy.bat
-```
+![CalPal dashboard with sample entries](docs/demo.png)
 
-Your app will be live at: `https://your-project-id.web.app`
+![Personal tracker with fictitious test data and seven-day summary](docs/personal.png)
 
-### 5. PWA Setup
+## Design and security
 
-The app includes PWA support. After building for production, serve  (or skip with localStorage)
-2. **Profile Setup**: Complete personal information and select fitness goal
-3. **Daily Tracking**: Add meals with calories and protein throughout the day
-4. **Goal Achievement**: Visual feedback on calorie and protein intake vs. targets
+- A cloud account uses Firebase Authentication only. The old reversible Base64 password store and fake local authentication are removed.
+- Guest and personal modes do not require or store a password; no silent fallback of cloud operations into local storage.
+- If configured, the Firestore service uses Firebase's modular SDK. Owner-only rules and its required compound index are included for deployment.
+- Cloud errors are reported instead of pretending a failed save or delete succeeded.
+- New validations cover meal names, numeric inputs and adult profile values.
+- The calorie estimate uses both Mifflin–St Jeor coefficients ([original research](https://pubmed.ncbi.nlm.nih.gov/2305711/)) and activity estimates. An optional user-specified target is separate from the estimate; the app does not automatically prescribe a diet.
 
-## Offline Usage
+## Optional cloud setup (not required for the demo)
 
-The app is designed to work without any Firebase configuration:
+1. Create a separate Firebase project for development; enable email/password authentication and Firestore.
+2. Test the included rules using Firebase Emulator Suite against two dummy accounts; verify neither can read or change the other's data. Review indexes and permissions before any production use.
+3. Configure the new project's Web SDK properties in `src/app/firebase-config.ts` (browser config only, never service-account secrets). The default is null, with no configured online backend.
+4. Deploy the reviewed rules and indexes to the **explicitly selected development project** before connecting the cloud app. Configure secure hosting and authentication domains.
+5. Build and verify cloud login, logout, profile and meal operations with dummy data.
 
-- **No Setup Required**: Start tracking immediately using localStorage
-- **Data Persistence**: Your data is saved locally in your browser
-- **Cross-Session**: Data persists between browser sessions
-- **Firebase Optional**: Add Firebase later for cloud sync and multi-device access
+The example Firebase configuration and automatic deploy scripts were removed to prevent accidental deployment to an existing project. No live database or account has been modified.
 
-## Development
+## Testing and limitations
 
-### Project Structure
+`npm test` verifies nutrition calculation, input validation, and totals. To run the browser smoke test, install a test Chromium with `npx playwright install chromium`, build, then run `npm run test:browser`. It verifies demo isolation, personal storage persistence, meal edits and past-date logging, seven-day summaries, backup/export, deletion confirmation, import/restore, mobile width and absence of external requests. The production dependency audit reports no known vulnerabilities at the time of this revision; this is not a security certification. The application is an educational prototype, not a medical device. Maintenance energy is an estimate, not a personal prescription, and the two formula coefficients do not cover every clinical circumstance. The demo is intentionally transient. Local personal mode is single-browser and not a multi-user encrypted health-data service. Backups contain private data in plain JSON. A day with no meals is excluded from the weekly average; partial logs are not complete nutrition measurements. Cloud login and security rules must be tested against an isolated emulator or development Firebase project before collecting real user data. Existing cloud profiles without the new equation coefficient need to be reviewed. If you used the old local login, change any reused passwords and remove the old browser site data manually.
 
-```
-src/
-├── app/
-│   ├── components/
-│   │   ├── auth/
-│   │   ├── profile/
-│   │   └── tracker/
-│   ├── services/
-│   │   ├── auth.service.ts
-│   │   └── firestore.service.ts
-│   ├── app.component.ts
-│   ├── app.config.ts
-│   ├── app.routes.ts
-│   └── firestore.service.ts
-└── main.ts
-```
+## Future roadmap (planned, not implemented)
 
-### Key Architecture Decisions
+- **Photo-to-meal recognition:** use the camera or upload a food photo; identify likely foods and estimate portions and calories, protein, carbohydrates and fat.
+- **Reviewed one-tap logging:** display estimated macros and confidence, let the user correct food, portion and units, then save the meal only after their confirmation. A photo alone cannot reliably determine exact quantities, ingredients or nutritional values.
+- **Secure cross-device sync:** optional real accounts, user-owned database records, access rules tested with separate test users, encrypted transport, offline-to-online synchronization and conflict resolution. Keep local-only mode available.
+- **Privacy controls:** ask for camera/photo access only when needed, explain any processing service before sending photos, minimize retention, and provide an export/delete path. Do not store real food photos or health records in the public demo.
 
-- **Optional Firebase**: Services gracefully degrade to localStorage when Firebase unavailable
-- **Standalone Components**: Modern Angular architecture for better tree-shaking
-- **Reactive Forms**: Type-safe form handling with validation
-- **Service Layer**: Clean separation between UI and data logicp**: Complete personal information and select fitness goal
-3. **Daily Tracking**: Add meals throughout the day and track progress
-4. **Goal Achievement**: Visual feedback on calorie intake vs. target
+These are development goals, not features claimed by the current release.
 
-## Data Structure
+## Project structure
 
-### User Profile
-```typescript
-{
-  name: string;
-  age: number;
-  height: number; // cm
-  weight: number; // kg
-  goal: 'bulk' | 'lose_weight' | 'maintain';
-  activityLevel: string;
-  tdee: number; // calculated
-  targetCalories: number; // calculated
-}
-```
-id: string;
-  mealName: string;
-  calories: number;
-  protein: number; // grams
-  timestamp: Date;
-}
-```
-{
-  mealName: string;
-  calories: number;
-  timestamp: Date;
-  userId: string;
-}
-```
+- `src/app/nutrition.ts`: validated calculations and totals.
+- `src/app/personal-store.ts`: versioned local data, backups, date validation and weekly summary.
+- `src/app/services/auth.service.ts`: demo state or actual Firebase sign-in.
+- `src/app/firestore.service.ts`: separate in-memory demo and cloud repositories.
+- `src/app/components/`: login, profile and tracker screens.
+- `firestore.rules`, `firestore.indexes.json`: server-side access policy and index.
 
-## Features in Detail
-
-### TDEE Calculation
-Uses the Mifflin-St Jeor equation:
-- BMR = 10 × weight(kg) + 6.25 × height(cm) - 5 × age + 5
-- TDEE = BMR × Activity Multiplier
-- Target = TDEE ± 500 (based on goal)
-
-### Activity Levels
-- Sedentary: 1.2x multiplier
-- Light: 1.375x multiplier
-- Moderate: 1.55x multiplier
-- Active: 1.725x multiplier
-- Very Active: 1.9x multiplier
-
-## Development
-
-### Project Structure
-```
-src/
-├── app/
-│   ├── components/
-│   │   ├── auth/          # Login/Register
-│   │   ├── profile/       # Profile setup
-│   │   └── tracker/       # Main tracker
-│   ├── guards/            # Route guards
-│   ├── services/          # Auth & Firestore services
-│   ├── app.config.ts      # App configuration
-│   ├── app.routes.ts      # Routing
-│   └── app.component.ts   # Root component
-├── assets/                # Static assets
-├── styles.css            # Global styles
-└── index.html            # Main HTML
-```
-
-### Key Components
-
-- **AuthComponent**: Handles login/registration with Firebase Auth
-- **ProfileComponent**: Collects user data and calculates TDEE
-- **TrackerComponent**: Main calorie tracking interface
-- **AuthGuard**: Protects routes requiring authentication
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## License
-
-This project is open source and available under the MIT License.
+Original project by Sagar Joseph. Security and code improvements were made with AI assistance.

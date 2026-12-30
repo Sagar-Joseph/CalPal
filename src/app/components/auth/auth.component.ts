@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
+import { parsePersonalRecord } from '../../personal-store';
 import { FirestoreService } from '../../firestore.service';
 
 @Component({
@@ -13,11 +14,11 @@ import { FirestoreService } from '../../firestore.service';
     <div class="auth-container">
       <div class="auth-card">
         <div class="auth-header">
-          <h1>Calories Tracker</h1>
-          <p>Track your nutrition journey</p>
+          <h1>CalPal</h1>
+          <p>Track calories and protein, one meal at a time.</p>
         </div>
 
-        <div class="auth-tabs">
+        <div class="auth-tabs" *ngIf="cloudEnabled">
           <button
             class="tab-btn"
             [class.active]="isLogin"
@@ -32,12 +33,12 @@ import { FirestoreService } from '../../firestore.service';
           </button>
         </div>
 
-        <form [formGroup]="authForm" (ngSubmit)="onSubmit()" class="auth-form">
+        <form *ngIf="cloudEnabled" [formGroup]="authForm" (ngSubmit)="onSubmit()" class="auth-form">
           <div class="form-group">
             <label for="email">Email</label>
             <input
               id="email"
-              type="email"
+              type="email" autocomplete="email"
               formControlName="email"
               placeholder="Enter your email"
               class="input-field">
@@ -47,7 +48,7 @@ import { FirestoreService } from '../../firestore.service';
             <label for="password">Password</label>
             <input
               id="password"
-              type="password"
+              type="password" [attr.autocomplete]="isLogin ? 'current-password' : 'new-password'"
               formControlName="password"
               placeholder="Enter your password"
               class="input-field">
@@ -61,13 +62,25 @@ import { FirestoreService } from '../../firestore.service';
           </button>
         </form>
 
-        <div *ngIf="errorMessage" class="error-message">
+        <div class="demo-panel" *ngIf="personalAvailable">
+          <button class="btn-primary" type="button" (click)="startPersonal()" [disabled]="loading">Open personal tracker</button>
+          <label class="restore-link">Restore a JSON backup <input type="file" accept=".json,application/json" (change)="restoreBackup($event)" aria-label="Restore personal backup"></label>
+          <p>Use CalPal for your own meals. Your profile and history stay in this browser on this device. No account or upload. Data is not separately encrypted; use a trusted private computer and make backups.</p>
+        </div>
+        <div class="demo-panel">
+          <button class="btn-primary" type="button" (click)="startDemo()" [disabled]="loading">Try sample demo</button>
+          <p>Demo uses sample profile data and keeps entries only in this page session. No account, uploads or real personal information needed. Data resets when you leave or reload.</p>
+          <p *ngIf="!personalAvailable">Personal mode is available in the local CalPal installation. This public preview uses sample data only.</p>
+        </div>
+        <div *ngIf="errorMessage" class="error-message" role="alert">
           {{ errorMessage }}
         </div>
       </div>
     </div>
   `,
   styles: [`
+    .restore-link { display:block; color:#8ddeff; font-size:13px; margin-top:12px; } .restore-link input { display:block; color:#dce5ec; margin-top:6px; max-width:100%; } .demo-panel { margin-top: 20px; } .demo-panel p { color: #b4bec8; font-size: 13px; line-height: 1.55; }
+
     .auth-container {
       min-height: 100vh;
       display: flex;
@@ -211,12 +224,14 @@ export class AuthComponent {
   authForm: FormGroup;
   loading = false;
   errorMessage = '';
+  get cloudEnabled(): boolean { return this.authService.isFirebaseMode(); }
+  get personalAvailable(): boolean { return this.authService.personalAvailable(); }
 
   constructor(
     private fb: FormBuilder,
     private authService: AuthService,
     private firestore: FirestoreService,
-    private router: Router
+    private router: Router, private cdr: ChangeDetectorRef
   ) {
     this.authForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]],
@@ -224,95 +239,69 @@ export class AuthComponent {
     });
   }
 
-  switchToLogin() {
-    this.isLogin = true;
-    this.errorMessage = '';
-    this.authForm.reset();
+  switchToLogin() { this.isLogin = true; this.errorMessage = ''; this.authForm.reset(); }
+  switchToRegister() { this.isLogin = false; this.errorMessage = ''; this.authForm.reset(); }
+
+  async startPersonal() {
+    if (this.loading) return;
+    this.loading = true; this.errorMessage = '';
+    try {
+      await this.authService.startPersonal();
+      await this.router.navigate(['/tracker']);
+    } catch { this.errorMessage = 'Personal storage is unavailable. Try a normal private-device browser window.'; }
+    finally { this.loading = false; this.cdr.markForCheck(); }
   }
 
-  switchToRegister() {
-    this.isLogin = false;
+  async restoreBackup(event: Event) {
+    const input=event.target as HTMLInputElement, file=input.files?.[0];
+    if(!file || this.loading) return;
+    this.loading=true;this.errorMessage='';
+    try {
+      if(file.size>10_000_000) throw new Error('Backup too large');
+      const raw=await file.text();parsePersonalRecord(raw);
+      if(!window.confirm('Restore this backup and replace any current personal CalPal data?')) return;
+      await this.authService.startPersonal();
+      this.firestore.restorePersonalBackup(raw);
+      await this.router.navigate(['/tracker']);
+    } catch {this.errorMessage='Backup could not be restored. Check that it is a CalPal JSON backup.';}
+    finally {input.value='';this.loading=false;this.cdr.markForCheck();}
+  }
+
+  async startDemo() {
+    if (this.loading) return;
+    this.loading = true;
     this.errorMessage = '';
-    this.authForm.reset();
+    try {
+      await this.authService.startDemo();
+      await this.firestore.saveUserProfile({
+        name: 'Demo athlete', age: 25, height: 175, weight: 70,
+        estimateSex: 'male', activityLevel: 'moderate', goal: 'maintain'
+      });
+      await this.firestore.addEntry({ mealName: 'Sample breakfast', calories: 450, protein: 24, timestamp: new Date() });
+      await this.firestore.addEntry({ mealName: 'Sample lunch', calories: 620, protein: 32, timestamp: new Date() });
+      await this.router.navigate(['/tracker']);
+    } catch { this.errorMessage = 'Unable to start demo. Try again.'; }
+    finally { this.loading = false; this.cdr.markForCheck(); }
   }
 
   async onSubmit() {
-    if (this.authForm.valid) {
-      this.loading = true;
-      this.errorMessage = '';
-
-      try {
-        const { email, password } = this.authForm.value;
-
-        if (this.isLogin) {
-          await this.authService.login(email, password);
-          await this.delay(100); 
-
-          let profileExists = false;
-          try {
-            const profile = await this.firestore.getUserProfile();
-            profileExists = !!profile;
-          } catch (profileError) {
-            profileExists = false;
-          }
-
-          if (profileExists) {
-            this.router.navigate(['/tracker']);
-          } else {
-            this.router.navigate(['/profile']);
-          }
-        } else {
-          await this.authService.register(email, password);
-          await this.delay(100); 
-          this.router.navigate(['/profile']);
-        }
-      } catch (error: any) {
-        // Fixed syntax structure here. The catch block correctly wraps the errors thrown by the try block.
-        console.error("Full Error Object:", error);
-        
-        this.errorMessage = this.getErrorMessage(error);
-        this.loading = false; 
-      }
-    }
-  }
-
-  private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
-  // Completely refactored method to handle modern Firebase error objects
-  private getErrorMessage(error: any): string {
-    // Extract both potential properties and convert them to a searchable lowercase string
-    const errorCode = (error?.code || '').toString().toLowerCase();
-    const errorMessageText = (error?.message || '').toString().toLowerCase();
-    
-    // Combine them to ensure we don't miss the key phrase regardless of where it lives
-    const errorString = `${errorCode} ${errorMessageText}`;
-
-    // Use .includes() for substring matching instead of exact switch cases
-    if (errorString.includes('auth/invalid-credential') || errorString.includes('auth/invalid-login-credentials')) {
-      return 'Invalid email or password.';
-    }
-    if (errorString.includes('auth/user-not-found')) {
-      return 'No account found with this email.';
-    }
-    if (errorString.includes('auth/wrong-password')) {
-      return 'Incorrect password, please try again.';
-    }
-    if (errorString.includes('auth/email-already-in-use')) {
-      return 'An account with this email already exists.';
-    }
-    if (errorString.includes('auth/weak-password')) {
-      return 'Password must be at least 6 characters.';
-    }
-    if (errorString.includes('auth/invalid-email')) {
-      return 'Please enter a valid, properly formatted email address.';
-    }
-    if (errorString.includes('auth/too-many-requests')) {
-      return 'Too many failed login attempts. Please try again later.';
-    }
-
-    // Fallback for completely unknown errors
-    return 'An error occurred. Please try again.';
+    if (!this.cloudEnabled || this.authForm.invalid || this.loading) return;
+    this.loading = true;
+    this.errorMessage = '';
+    try {
+      const {email, password} = this.authForm.value;
+      if (this.isLogin) await this.authService.login(email, password);
+      else await this.authService.register(email, password);
+      this.authForm.reset();
+      const profile = await this.firestore.getUserProfile();
+      await this.router.navigate([profile ? '/tracker' : '/profile']);
+    } catch (error: unknown) {
+      const code = (error as {code?: string})?.code || '';
+      if (code.includes('too-many-requests')) this.errorMessage = 'Too many attempts. Try again later.';
+      else if (code.includes('network-request-failed')) this.errorMessage = 'Network unavailable. No local account was created.';
+      else if (code.includes('weak-password')) this.errorMessage = 'Choose a stronger password.';
+      else if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) this.errorMessage = 'Invalid email or password.';
+      else this.errorMessage = 'Could not sign in or load your profile. Check the connection and try again.';
+    } finally { this.loading = false; this.cdr.markForCheck(); }
   }
 }

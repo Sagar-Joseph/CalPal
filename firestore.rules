@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function validMeal(d) {
+      return d.keys().hasOnly(['mealName','calories','protein','timestamp','userId'])
+        && d.mealName is string && d.mealName.size() > 0 && d.mealName.size() <= 100
+        && d.calories is number && d.calories >= 1 && d.calories <= 15000
+        && d.protein is number && d.protein >= 0 && d.protein <= 1000
+        && d.timestamp is timestamp && d.userId is string;
+    }
+    function validProfile(d, uid) {
+      return d.keys().hasOnly(['name','age','height','weight','estimateSex','goal','activityLevel','manualTarget','tdee','targetCalories','userId','updatedAt'])
+        && d.userId == uid
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 60
+        && d.age is int && d.age >= 18 && d.age <= 100
+        && d.height is number && d.height >= 120 && d.height <= 250
+        && d.weight is number && d.weight >= 30 && d.weight <= 300
+        && d.estimateSex in ['male','female']
+        && d.goal in ['bulk','lose_weight','maintain']
+        && d.activityLevel in ['sedentary','light','moderate','active','very_active']
+        && (d.manualTarget == null || (d.manualTarget is int && d.manualTarget > 0 && d.manualTarget <= 15000))
+        && d.tdee is int && d.tdee > 0 && d.tdee <= 15000
+        && d.targetCalories is int && d.targetCalories > 0 && d.targetCalories <= 15000
+        && d.updatedAt is timestamp;
+    }
+    match /daily_intake/{entryId} {
+      allow read, delete: if owns(resource.data.userId);
+      allow create: if owns(request.resource.data.userId) && validMeal(request.resource.data);
+      allow update: if false;
+    }
+    match /user_profiles/{uid} {
+      allow read, delete: if owns(uid);
+      allow create, update: if owns(uid) && validProfile(request.resource.data, uid);
+    }
+  }
+}

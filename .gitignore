@@ -35,3 +35,7 @@ Thumbs.db
 # Sensitive files (API Keys/Secrets)
 .env
 src/environments/environment.prod.ts
+
+# Local logs and test outputs
+server.log
+.test-build/

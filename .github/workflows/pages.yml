@@ -1,0 +1,49 @@
+name: CalPal public demo
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: calpal-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Test calculations and personal storage
+        run: npm test
+      - name: Build public sample demo
+        run: npm run build -- --base-href /CalPal/
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload built demo only
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/calories-tracker
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
